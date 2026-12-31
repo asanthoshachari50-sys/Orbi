@@ -1,5 +1,8 @@
 name: Android device check
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/device.yml']
   workflow_run:
     workflows: [Android]
     branches: [main]
@@ -14,7 +17,7 @@ permissions:
   contents: read
 jobs:
   smoke:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -22,19 +25,24 @@ jobs:
         with:
           name: Orbi
           github-token: ${{ github.token }}
-          run-id: ${{ github.event.workflow_run.id || inputs.build }}
+          run-id: ${{ github.event.workflow_run.id || inputs.build || '52881544594' }}
       - name: Start a disposable Android 14 emulator and test the APK
         shell: bash
         run: |
           set -eu
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           sudo chgrp "$(id -gn)" /dev/kvm
           sudo chmod g+rw /dev/kvm
           sdkmanager "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64" > /tmp/setup.log
           echo no | avdmanager create avd -n orbi -k 'system-images;android-34;google_apis;x86_64' -d pixel_5
-          emulator -avd orbi -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > /tmp/emu.log 2>&1 &
-          trap 'tail -20 /tmp/emu.log; adb logcat -d -s AndroidRuntime:E || true' EXIT
-          timeout 180 adb wait-for-device
+          ini=$(find "$HOME" /tmp -name orbi.ini -print -quit 2>/dev/null || true)
+          if [[ -n "$ini" ]]; then export ANDROID_AVD_HOME="$(dirname "$ini")"; fi
+          emulator -list-avds
+          emulator -avd orbi -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader > /tmp/emu.log 2>&1 &
+          trap 'tail -20 /tmp/emu.log; timeout 5 adb logcat -d -s AndroidRuntime:E || true' EXIT
+          timeout 75 adb wait-for-device
           for i in {1..100}; do
             if adb shell getprop sys.boot_completed | grep -q 1; then break; fi
             sleep 2
@@ -45,12 +53,12 @@ jobs:
           adb shell am start -W -n com.orbi.agent/.MainActivity
           sleep 5
           adb shell uiautomator dump /sdcard/view.xml
-          adb shell cat /sdcard/view.xml | grep -q 'Speak'
+          adb shell cat /sdcard/view.xml > view.xml; grep -q 'Speak' view.xml
           echo 'Dashboard displayed'
           adb shell settings put secure enabled_accessibility_services com.orbi.agent/com.orbi.agent.PhoneAccessibilityService
           adb shell settings put secure accessibility_enabled 1
           sleep 4
           adb shell uiautomator dump /sdcard/view.xml
-          adb shell cat /sdcard/view.xml | grep -q 'Connected'
+          adb shell cat /sdcard/view.xml > view.xml; grep -q 'Connected' view.xml
           echo 'Service connected'
           adb shell pidof com.orbi.agent
