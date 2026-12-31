@@ -3,85 +3,109 @@ package com.orbi.agent
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
+import android.speech.RecognizerIntent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.*
+import androidx.compose.ui.graphics.*
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.*
 
-private val midnight = Color(0xFF0C1020)
-private val panel = Color(0xFF181E33)
-private val aqua = Color(0xFF76E6D8)
+private val mint = Color(0xFF89F5DD)
+private val ink = Color(0xFF101024)
+private val muted = Color(0xFFC2C0D7)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { MaterialTheme(colorScheme = darkColorScheme(primary = aqua, background = midnight, surface = panel)) { HomeScreen() } }
-    }
-
-    @Composable
-    private fun HomeScreen() {
-        var status by remember { mutableStateOf("Ready. Phone actions run only after you tap a control.") }
-        var requestedLabel by remember { mutableStateOf("") }
-        var screenText by remember { mutableStateOf("") }
-        val service = PhoneAccessibilityService.instance
-        Column(Modifier.fillMaxSize().background(midnight).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Spacer(Modifier.height(16.dp))
-            Text("ORBI", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = aqua, letterSpacing = 5.sp)
-            Text("Your phone.\nYour control.", fontSize = 37.sp, lineHeight = 42.sp, fontWeight = FontWeight.Bold, color = Color.White)
-            Text("A local Android control cockpit inspired by computer-use agents, with its own interface.", color = Color(0xFFB7C1D7))
-            Card(colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(22.dp)) {
-                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (service == null) "●  Permission needed" else "●  Controls connected", color = if (service == null) Color(0xFFFFCA89) else aqua, fontWeight = FontWeight.SemiBold)
-                    }
-                    Text("To control your screen, enable the Orbi accessibility service in Android Settings. You can disable it any time.", color = Color.White)
-                    Button(onClick = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }) { Text("Open accessibility settings") }
-                }
+        setContent {
+            MaterialTheme(colorScheme = darkColorScheme(primary=mint,onPrimary=ink,surface=ink)) {
+                Dashboard()
             }
-            Text("Quick actions", fontSize = 20.sp, color = Color.White, fontWeight = FontWeight.Bold)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ActionButton("Home", Modifier.weight(1f)) { status = if (PhoneAccessibilityService.instance?.goHome() == true) "Home requested" else "Enable accessibility first" }
-                ActionButton("Back", Modifier.weight(1f)) { status = if (PhoneAccessibilityService.instance?.goBack() == true) "Back requested" else "Enable accessibility first" }
-                ActionButton("Recents", Modifier.weight(1f)) { status = if (PhoneAccessibilityService.instance?.openRecents() == true) "Recents requested" else "Enable accessibility first" }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ActionButton("Notifications", Modifier.weight(1f)) { status = if (PhoneAccessibilityService.instance?.openNotifications() == true) "Notifications requested" else "Enable accessibility first" }
-                ActionButton("Quick settings", Modifier.weight(1f)) { status = if (PhoneAccessibilityService.instance?.openQuickSettings() == true) "Quick settings requested" else "Enable accessibility first" }
-                ActionButton("Swipe up", Modifier.weight(1f)) { status = if (PhoneAccessibilityService.instance?.swipeUp() == true) "Swipe requested" else "Enable accessibility first" }
-            }
-            Card(colors = CardDefaults.cardColors(containerColor = panel), shape = RoundedCornerShape(22.dp)) {
-                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Inspect the current screen", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text("Only visible accessibility labels are collected. No screen content leaves your device.", color = Color(0xFFB7C1D7))
-                    Button(onClick = { screenText = PhoneAccessibilityService.instance?.visibleText() ?: "Enable accessibility first." }) { Text("Read visible labels") }
-                    if (screenText.isNotEmpty()) Text(screenText, color = Color.White)
-                    OutlinedTextField(value = requestedLabel, onValueChange = { requestedLabel = it }, label = { Text("Label to tap (exact UI text)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    Button(enabled = requestedLabel.isNotBlank(), onClick = {
-                        status = if (PhoneAccessibilityService.instance?.tapText(requestedLabel) == true) "Tap requested: $requestedLabel" else "Could not tap '$requestedLabel'. Open the target app first."
-                    }) { Text("Tap label now") }
-                }
-            }
-            Text(status, color = aqua)
-            Text("Preview v0.1 · No autonomous AI, cloud model, or NOCA desktop backend is bundled.", color = Color(0xFF8390A9), fontSize = 12.sp)
-            Spacer(Modifier.height(22.dp))
         }
     }
 
     @Composable
-    private fun ActionButton(title: String, modifier: Modifier, action: () -> Unit) {
-        OutlinedButton(onClick = action, modifier = modifier.height(68.dp), shape = RoundedCornerShape(18.dp), contentPadding = PaddingValues(3.dp)) {
-            Text(title, fontSize = 12.sp, lineHeight = 14.sp)
+    private fun Dashboard() {
+        val service = PhoneAccessibilityService.connected.value
+        var input by remember { mutableStateOf("") }
+        var error by remember { mutableStateOf("") }
+        val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            input = it.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
+            error = if (input.isEmpty()) "No speech received. Try typing." else ""
+        }
+        val cmd = Command.parse(input)
+        val app = input.trim().takeIf { it.startsWith("open ",true) }?.drop(5)?.trim().orEmpty()
+        Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF27204B),ink,ink)))
+            .safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(22.dp),
+            verticalArrangement=Arrangement.spacedBy(14.dp)) {
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+                Text("◎  ORBI",color=mint,fontWeight=FontWeight.Bold,letterSpacing=3.sp)
+                Text(if (service == null) "Setup needed" else "●  Connected",color=muted)
+            }
+            Spacer(Modifier.height(10.dp))
+            Text("What should\nI do?",color=Color.White,fontSize=42.sp,lineHeight=45.sp,fontWeight=FontWeight.Bold)
+            OutlinedTextField(input,{ input=it.take(100); error="" },Modifier.fillMaxWidth(),
+                shape=RoundedCornerShape(22.dp),singleLine=true,label={ Text("Try “Open YouTube”") })
+            Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(onClick={
+                    input=""
+                    try {
+                        voice.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                            .putExtra(RecognizerIntent.EXTRA_LANGUAGE,"en-IN")
+                            .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true))
+                    } catch (_: Exception) { error="Voice input unavailable. Type a command." }
+                }) { Text("Speak") }
+                Button(enabled=app.isNotEmpty() || (cmd != null && service != null),onClick={
+                    error=""
+                    if (cmd != null) service?.act(cmd) else {
+                        val pm = packageManager
+                        val matches = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN)
+                            .addCategory(Intent.CATEGORY_LAUNCHER),0)
+                            .filter { it.loadLabel(pm).toString().equals(app,true) }
+                        val target = matches.singleOrNull()?.activityInfo
+                        if (target == null) error="Use a unique app name exactly as shown on your phone."
+                        else try {
+                            startActivity(Intent.makeMainActivity(android.content.ComponentName(target.packageName,target.name)))
+                        } catch (_: Exception) { error="Android could not open this app." }
+                    }
+                }) { Text(cmd?.let { "Run · " + it.title } ?: "Open app") }
+            }
+            if (error.isNotBlank()) Text(error,color=mint)
+            if (input.isNotBlank() && cmd==null && app.isEmpty()) Text("Try “Open Maps”, “Home” or “Notifications”.",color=mint)
+            Text("Review the text before running it. Your phone’s speech service may process audio online.",color=muted,fontSize=13.sp)
+            Column(Modifier.fillMaxWidth().background(Color(0xFF22223D),RoundedCornerShape(24.dp)).padding(18.dp),
+                verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                Text("Floating controls",fontSize=21.sp,color=Color.White,fontWeight=FontWeight.Bold)
+                Text("Enable Orbi phone actions to navigate and scroll across apps. Choose a label reads visible buttons and lets you tap one. Orbi keeps no history.",color=muted)
+                if (service != null) {
+                    val shown = service.showing.value
+                    Button(onClick={ if (shown) service.hide() else service.bubble() }) {
+                        Text(if (shown) "Hide floating button" else "Show floating button")
+                    }
+                    Text("Tap ◎ in another app for controls. Hold it to switch sides.",color=muted)
+                }
+                TextButton(onClick={
+                    runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                        .onFailure { error="Open Accessibility in Android Settings." }
+                }) { Text("Accessibility settings  ↗") }
+            }
+            Text("Commands",color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Bold)
+            Command.values().toList().chunked(2).forEach { pair ->
+                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    pair.forEach { choice ->
+                        OutlinedButton(modifier=Modifier.weight(1f),onClick={ input=choice.title; error="" }) { Text(choice.title) }
+                    }
+                }
+            }
         }
     }
 }

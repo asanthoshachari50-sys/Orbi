@@ -1,26 +1,17 @@
-# Orbi Agent for Android — developer preview
+# Orbi · Android 8+
 
-A compact, original Android device-control cockpit inspired by the *concept* of computer-use agents. **Not** an official NVIDIA NOCA port or an Ember clone.
+An independent phone controller inspired by Ember and the approval step in NVIDIA NOCA. Uses a fixed set of English commands. There is no desktop runtime, AI model or autonomous execution.
 
-## What works in source
-- Native Jetpack Compose dark dashboard.
-- Explicitly user-initiated Home, Back, Recents, notifications and Quick Settings.
-- Screen accessibility-label inspection, tapping named accessible UI controls, and swipe-up.
-- No data collection, remote controller, AI API keys, hidden background agent, or cloud uploads.
+## Test on a phone
 
-## Important limitations
-NVIDIA NOCA runs desktop agents in isolated OpenShell sandboxes and targets desktop VMs. Android requires its own AccessibilityService and OS permission model. This project does **not** include NOCA's model planner, sandbox architecture, autonomous action chaining, or any model inference. Apps may hide accessibility nodes; secure screens may not be readable; Android OEM behavior varies. This source is not yet build-tested on a device, and lag-free operation cannot be guaranteed.
+1. Install the debug APK from the Android workflow artifact. Builds use temporary debug keys. A new build may require uninstalling the previous test app.
+2. Type **Open** followed by the exact launcher name, such as **Open YouTube**. Confirm with **Open app**. Or use **Speak** and check the transcript first. Android speech recognition may use the network. Orbi itself has no internet permission.
+3. For navigation, enable **Orbi phone actions** in Accessibility settings. Only enable this powerful permission if you trust the build. Android may restrict services installed from outside an app store.
+4. Return to Orbi and select **Show floating button**. Open a long page, tap ◎ and try **Scroll down**, **Scroll up**, **Back** and **Home**. Hold ◎ to switch edges.
+5. **Choose a label** scans a limited number of accessible controls on request. Tap a named button to activate it immediately. Hidden, unlabeled or repeated buttons may be unavailable. Avoid sensitive apps and transactions. **Hide Orbi** removes the overlay. Disable the service in Android Settings to revoke access.
 
-## Build an APK at no cost using GitHub Actions
-1. Create a new GitHub repository and upload all of these files to its `main` branch, including `.github/workflows/android.yml`.
-2. Open **Actions → Android APK**. A push to `main` triggers the build. If necessary choose **Run workflow**.
-3. When the workflow succeeds, download the `orbi-android-debug-apk` artifact ZIP from the run, extract `app-debug.apk` on Android, and install it.
-4. Launch Orbi and tap **Open accessibility settings** to opt in.
+No command history, analytics or remote inputs. The accessibility service can access screen content. The picker skips password and editable nodes. The system voice provider operates under its own settings.
 
-You can also import this directory into Android Studio and build the `app` debug variant. Debug builds are for personal testing, not publication.
+## Build
 
-## Security
-The accessibility service can access text from the current app and perform interactions. Only enable it if you trust the source. This initial version stores nothing and has no network calls. Disable it under **Settings → Accessibility → Orbi phone actions** whenever not in use. Do not use it for sensitive workflows such as banking or payments.
-
-## Credit and licensing
-Original Android sample source generated for this project. Architecture inspiration: [NVIDIA NOCA](https://github.com/NVIDIA/NOCA), NVIDIA-owned code Apache-2.0. No NVIDIA source code is copied into this sample. The Orbi implementation is offered under MIT (see LICENSE). No affiliation or endorsement implied.
+Use JDK 17, Android SDK 35 and Gradle 8.10.2. Run `gradle :app:testDebugUnitTest :app:assembleDebug`. The Android workflow checks the signature and uploads Orbi.apk. Unit tests cover command parsing only. Device compatibility and latency require physical testing.
