@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Orbi Agent</string>
+    <string name="accessibility_description">Orbi can read visible UI labels and perform explicitly approved taps, swipes and navigation. Enable only when you intend to control your own phone. Orbi does not auto-run actions in this version.</string>
+</resources>
