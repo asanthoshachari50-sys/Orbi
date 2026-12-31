@@ -17,9 +17,17 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
-      - run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
+      - run: gradle --no-daemon :app:testReleaseUnitTest :app:assembleRelease
       - run: |
-          cp app/build/outputs/apk/debug/app-debug.apk Orbi.apk
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          export ORBI_PASS="$(openssl rand -hex 24)"
+          key="$RUNNER_TEMP/orbi.jks"
+          trap 'rm -f "$key"' EXIT
+          keytool -genkeypair -keystore "$key" -storepass:env ORBI_PASS -keypass:env ORBI_PASS -alias mobile -keyalg RSA -keysize 3072 -validity 7300 -dname "CN=Orbi Mobile Test"
+          "$tools/apksigner" sign --ks "$key" --ks-pass env:ORBI_PASS --key-pass env:ORBI_PASS --out Orbi.apk app/build/outputs/apk/release/app-release-unsigned.apk
+          "$tools/aapt" dump badging Orbi.apk > package.txt
+          grep -E "^(package:|sdkVersion|targetSdkVersion|native-code)" package.txt
+          if grep -E 'application-debuggable|application-testOnly' package.txt; then exit 1; fi
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs Orbi.apk
           sha256sum Orbi.apk
       - uses: actions/upload-artifact@v4
