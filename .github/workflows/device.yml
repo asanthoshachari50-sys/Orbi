@@ -65,10 +65,18 @@ jobs:
           sleep 2
           adb exec-out screencap -p > dashboard.png
           grep -q 'PhoneAccessibilityService' bound.txt
-          grep -q 'android.accessibilityservice.AccessibilityService' bound.txt
+          grep -E 'ConnectionRecord.*com.orbi.agent/.PhoneAccessibilityService' bound.txt
+          # Pixel 5 profile, Android 14, default display and font scaling.
+          adb shell input tap 337 1728
+          sleep 2
+          adb shell dumpsys window windows > windows.txt
+          grep -E 'ACCESSIBILITY_OVERLAY|ty=2032' windows.txt
+          adb shell input tap 1008 1170
+          sleep 2
+          adb exec-out screencap -p > controls.png
           adb shell pidof com.orbi.agent
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: dashboard
-          path: dashboard.png
+          path: '*.png'
