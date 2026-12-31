@@ -57,8 +57,17 @@ jobs:
           echo 'Dashboard displayed'
           adb shell settings put secure enabled_accessibility_services com.orbi.agent/com.orbi.agent.PhoneAccessibilityService
           adb shell settings put secure accessibility_enabled 1
-          sleep 4
-          adb shell uiautomator dump /sdcard/view.xml
-          adb shell cat /sdcard/view.xml > view.xml; grep -q 'Connected' view.xml
-          echo 'Service connected'
+          sleep 6
+          adb shell dumpsys accessibility > services.txt
+          grep -i -E 'orbi|bound services' services.txt || true
+          adb shell dumpsys activity services com.orbi.agent > bound.txt
+          cat bound.txt
+          adb exec-out screencap -p > dashboard.png
+          grep -q 'PhoneAccessibilityService' bound.txt
+          grep -q 'android.accessibilityservice.AccessibilityService' bound.txt
           adb shell pidof com.orbi.agent
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dashboard
+          path: dashboard.png
