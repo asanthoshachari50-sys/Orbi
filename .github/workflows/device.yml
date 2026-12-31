@@ -35,8 +35,8 @@ jobs:
           mkdir -p "$ANDROID_AVD_HOME"
           sudo chgrp "$(id -gn)" /dev/kvm
           sudo chmod g+rw /dev/kvm
-          sdkmanager "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64" > /tmp/setup.log
-          echo no | avdmanager create avd -n orbi -k 'system-images;android-34;google_apis;x86_64' -d pixel_5
+          sdkmanager "platform-tools" "emulator" "system-images;android-34;default;x86_64" > /tmp/setup.log
+          echo no | avdmanager create avd -n orbi -k 'system-images;android-34;default;x86_64' -d pixel_5
           ini=$(find "$HOME" /tmp -name orbi.ini -print -quit 2>/dev/null || true)
           if [[ -n "$ini" ]]; then export ANDROID_AVD_HOME="$(dirname "$ini")"; fi
           emulator -list-avds
@@ -47,6 +47,7 @@ jobs:
             if adb shell getprop sys.boot_completed | grep -q 1; then break; fi
             sleep 2
           done
+          sleep 12
           adb shell input keyevent 82
           sha256sum Orbi.apk
           adb install -t Orbi.apk
@@ -70,10 +71,11 @@ jobs:
           adb shell input tap 337 1728
           sleep 2
           adb shell dumpsys window windows > windows.txt
-          grep -E 'ACCESSIBILITY_OVERLAY|ty=2032' windows.txt
+          grep -E 'mCurrentFocus|ACCESSIBILITY_OVERLAY|ty=2032' windows.txt || true
           adb shell input tap 1008 1170
           sleep 2
           adb exec-out screencap -p > controls.png
+          grep -E 'ACCESSIBILITY_OVERLAY|ty=2032' windows.txt
           adb shell pidof com.orbi.agent
       - uses: actions/upload-artifact@v4
         if: always()
